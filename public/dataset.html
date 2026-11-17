@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dataset | AgriDataHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="/">Agri<span>DataHub</span></a>
+      <nav><a href="/">Datasets</a><a href="/admin.html">Admin</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="crumbs"><a href="/">All datasets</a></p>
+    <div id="error"></div>
+    <div id="content" hidden>
+      <div class="ds-head">
+        <div>
+          <span class="tag" id="category"></span>
+          <h1 id="title"></h1>
+          <p id="description"></p>
+        </div>
+        <a class="btn wheat" id="zip" href="#" download>Download all as ZIP</a>
+      </div>
+
+      <dl class="meta" id="meta"></dl>
+
+      <div class="section-head"><h2>Images</h2><span class="muted" id="shown"></span></div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="more"><button class="btn secondary" id="more" hidden>Show more images</button></div>
+    </div>
+  </main>
+
+  <dialog id="lightbox" aria-label="Image preview">
+    <div class="lb-img"><img id="lb-img" alt=""></div>
+    <div class="lb-bar">
+      <div class="info"><strong id="lb-name"></strong><span class="muted" id="lb-info"></span></div>
+      <div class="lb-actions">
+        <button class="btn secondary small" id="lb-prev">Previous</button>
+        <button class="btn secondary small" id="lb-next">Next</button>
+        <a class="btn small" id="lb-download" href="#">Download image</a>
+        <button class="btn secondary small" id="lb-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="footer"><div class="wrap">AgriDataHub. Datasets are added and managed by the admin. Everyone can view and download.</div></footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/dataset.js"></script>
+</body>
+</html>
