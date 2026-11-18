@@ -59,6 +59,8 @@
         <div class="field">
           <label for="n-files">Images <span class="hint">(up to 100 per upload, 10 MB each)</span></label>
           <input id="n-files" name="images" type="file" accept="image/*" multiple>
+          <div class="hint" style="margin-top:.5rem">Or choose a whole folder:</div>
+          <input id="n-folder" type="file" webkitdirectory>
           <div class="hint" id="n-count" style="margin-top:.3rem"></div>
         </div>
         <button class="btn" type="submit" id="n-submit">Publish dataset</button>
@@ -87,6 +89,8 @@
         <div class="field" style="margin-top:1rem">
           <label for="e-files">Add more images</label>
           <input id="e-files" type="file" accept="image/*" multiple>
+          <div class="hint" style="margin-top:.5rem">Or choose a whole folder:</div>
+          <input id="e-folder" type="file" webkitdirectory>
           <button type="button" class="btn secondary small" id="e-upload" style="margin-top:.5rem">Upload selected images</button>
         </div>
         <div id="e-msg"></div>
@@ -100,5 +104,6 @@
 
   <script src="/js/common.js"></script>
   <script src="/js/admin.js"></script>
+  <script src="/js/folder-upload.js"></script>
 </body>
 </html>
