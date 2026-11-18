@@ -1,9 +1,15 @@
-// folder-upload.js
-// Adds "choose a whole folder" + batch uploading on top of admin.js. Nothing in admin.js needs to change.
+// folder-upload.js  (v2)
+// Adds "choose a whole folder" + safe batch uploading on top of admin.js. Nothing in admin.js needs to change.
+// - uploads 5 images per request
+// - retries a failed batch up to 3 times (checks what already arrived, so no duplicates)
+// - keeps going if one batch fails, and lists what did not upload
+// - when adding to an existing dataset, skips images whose file name is already there
 (function () {
   var MAX = 10 * 1024 * 1024;
-  var CHUNK = 10; // images per request
+  var CHUNK = 5;
+  var DELAYS = window.FOLDER_UPLOAD_DELAYS || [3000, 8000, 15000];
   var q = function (s) { return document.querySelector(s); };
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   function pickImages(list) {
     var ok = [], skipped = [];
@@ -30,23 +36,89 @@
     el.textContent = t;
   }
 
-  async function sendInChunks(files, firstUrl, nextUrl, fields, onProgress, out) {
-    var url = firstUrl;
-    var total = files.length;
-    for (var i = 0; i < Math.max(total, 1); i += CHUNK) {
-      var fd = new FormData();
-      if (i === 0 && fields) Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
-      files.slice(i, i + CHUNK).forEach(function (f) { fd.append('images', f, f.name); });
-      var r = await authed(url, { method: 'POST', body: fd });
-      if (r.dataset) { out.dataset = r.dataset; if (nextUrl) url = nextUrl(r.dataset.id); }
-      out.added += r.added;
+  // names of every image already stored in a dataset
+  async function existingNames(slug) {
+    var names = new Set(), fetched = 0, total = 0, page = 1, d;
+    do {
+      d = await api('/api/datasets/' + encodeURIComponent(slug) + '/images?limit=100&page=' + page);
+      total = d.total;
+      fetched += d.items.length;
+      d.items.forEach(function (i) { names.add(i.filename); });
+      page++;
+    } while (fetched < total && d.items.length);
+    return names;
+  }
+
+  function postBatch(url, batch, fields) {
+    var fd = new FormData();
+    if (fields) Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+    batch.forEach(function (f) { fd.append('images', f, f.name); });
+    return authed(url, { method: 'POST', body: fd });
+  }
+
+  // opts: files, out, onProgress, createFields (new dataset) OR datasetId + slug (existing dataset)
+  async function run(opts) {
+    var files = opts.files, out = opts.out, total = files.length;
+    var i = 0, strikes = 0, lastErr = null;
+
+    if (opts.createFields) {
+      // The request that creates the dataset is tried once only (a blind retry could create two datasets).
+      var first = files.slice(0, CHUNK);
+      var r = await postBatch('/api/admin/datasets', first, opts.createFields);
+      out.dataset = r.dataset; out.added += r.added;
       Array.prototype.push.apply(out.failed, r.failed);
-      if (onProgress) onProgress(Math.min(i + CHUNK, total), total);
+      opts.datasetId = r.dataset.id; opts.slug = r.dataset.slug;
+      i = CHUNK;
+      if (opts.onProgress) opts.onProgress(Math.min(i, total), total);
+    }
+
+    var url = '/api/admin/datasets/' + opts.datasetId + '/images';
+    for (; i < total; i += CHUNK) {
+      var batch = files.slice(i, i + CHUNK);
+      var ok = false;
+      for (var attempt = 0; attempt <= DELAYS.length && !ok; attempt++) {
+        try {
+          if (attempt > 0) {
+            await sleep(DELAYS[attempt - 1]);
+            // an earlier try may have partly arrived: send only what is still missing
+            var have = await existingNames(opts.slug);
+            var before = batch.length;
+            batch = batch.filter(function (f) { return !have.has(f.name); });
+            out.added += before - batch.length;
+          }
+          if (batch.length) {
+            var r2 = await postBatch(url, batch, null);
+            out.added += r2.added;
+            Array.prototype.push.apply(out.failed, r2.failed);
+          }
+          ok = true;
+        } catch (err) {
+          if (err.status === 401) throw err;
+          lastErr = err;
+        }
+      }
+      if (!ok) {
+        batch.forEach(function (f) { out.failed.push(f.name); });
+        strikes++;
+        if (strikes >= 3) {
+          // server looks down: stop and list everything that was not sent
+          files.slice(i + CHUNK).forEach(function (f) { out.failed.push(f.name); });
+          out.stopped = lastErr ? lastErr.message : 'server not responding';
+          break;
+        }
+      } else { strikes = 0; }
+      if (opts.onProgress) opts.onProgress(Math.min(i + CHUNK, total), total);
     }
   }
 
-  function failedNote(failed) {
-    return failed.length ? ' ' + failed.length + ' failed: ' + failed.slice(0, 5).join(', ') + '.' : '';
+  function summary(out, total) {
+    var t = out.added + ' of ' + total + ' image(s) uploaded.';
+    if (out.failed.length) {
+      t += ' ' + out.failed.length + ' did not upload (' + out.failed.slice(0, 4).join(', ') + (out.failed.length > 4 ? ', …' : '') + ').' +
+        ' Open the dataset with Edit, choose the same folder again and press Upload: images already there are skipped automatically.';
+    }
+    if (out.stopped) t += ' The server stopped responding (' + out.stopped + ').';
+    return t;
   }
 
   // ---- live counts when files / folder are chosen ----
@@ -66,26 +138,23 @@
     if (e.target.id !== 'new-form') return;
     e.preventDefault();
     e.stopPropagation();
-    var form = e.target;
-    var btn = q('#n-submit');
-    var f = form.elements;
+    var form = e.target, btn = q('#n-submit'), f = form.elements;
     var fields = { title: f.title.value, description: f.description.value, category: f.category.value, license: f.license.value };
     var files = collect('#n-files', '#n-folder').ok;
-    var out = { dataset: null, added: 0, failed: [] };
+    var out = { dataset: null, added: 0, failed: [], stopped: null };
     btn.disabled = true; btn.textContent = 'Uploading, please wait…';
     try {
-      await sendInChunks(files, '/api/admin/datasets',
-        function (id) { return '/api/admin/datasets/' + id + '/images'; },
-        fields,
-        function (done, total) { btn.textContent = 'Uploaded ' + done + ' of ' + total + '…'; },
-        out);
-      var msg = 'Published "' + out.dataset.title + '" with ' + out.added + ' image(s).' + failedNote(out.failed);
+      await run({
+        files: files, out: out, createFields: fields,
+        onProgress: function (done, total) { btn.textContent = 'Uploaded ' + done + ' of ' + total + '…'; }
+      });
+      var msg = 'Dataset "' + out.dataset.title + '": ' + summary(out, files.length);
       form.reset(); nCount.textContent = '';
       q('[data-tab=datasets]').click();
       say(msg, out.failed.length ? 'error' : 'ok');
     } catch (err) {
       if (out.dataset) {
-        say('Upload stopped after ' + out.added + ' image(s). The dataset "' + out.dataset.title + '" was created. Open it with Edit and add the remaining images. (' + err.message + ')', 'error');
+        say('Dataset "' + out.dataset.title + '" was created, but the upload stopped: ' + err.message + '. ' + summary(out, files.length), 'error');
         form.reset(); nCount.textContent = '';
         loadDatasets();
       } else {
@@ -101,16 +170,27 @@
     e.preventDefault();
     e.stopPropagation();
     var msg = q('#e-msg');
-    var files = collect('#e-files', '#e-folder').ok;
-    if (!files.length) { msg.innerHTML = '<div class="notice error">Choose some images or a folder first.</div>'; return; }
-    var out = { dataset: null, added: 0, failed: [] };
-    b.disabled = true; b.textContent = 'Uploading…'; msg.innerHTML = '';
+    var chosen = collect('#e-files', '#e-folder').ok;
+    if (!chosen.length) { msg.innerHTML = '<div class="notice error">Choose some images or a folder first.</div>'; return; }
+    var out = { dataset: null, added: 0, failed: [], stopped: null };
+    b.disabled = true; b.textContent = 'Checking…'; msg.innerHTML = '';
     try {
-      await sendInChunks(files, '/api/admin/datasets/' + q('#e-id').value + '/images', null, null,
-        function (done, total) { b.textContent = 'Uploaded ' + done + ' of ' + total + '…'; }, out);
-      msg.innerHTML = '<div class="notice ' + (out.failed.length ? 'error' : 'ok') + '">Added ' + out.added + ' image(s).' + esc(failedNote(out.failed)) + '</div>';
+      var have = await existingNames(editSlug);
+      var files = chosen.filter(function (f) { return !have.has(f.name); });
+      var already = chosen.length - files.length;
+      if (!files.length) {
+        msg.innerHTML = '<div class="notice ok">All ' + chosen.length + ' image(s) are already in this dataset. Nothing to upload.</div>';
+      } else {
+        b.textContent = 'Uploading…';
+        await run({
+          files: files, out: out, datasetId: q('#e-id').value, slug: editSlug,
+          onProgress: function (done, total) { b.textContent = 'Uploaded ' + done + ' of ' + total + '…'; }
+        });
+        var note = already ? ' (' + already + ' already in the dataset, skipped.)' : '';
+        msg.innerHTML = '<div class="notice ' + (out.failed.length ? 'error' : 'ok') + '">' + esc(summary(out, files.length) + note) + '</div>';
+      }
     } catch (err) {
-      msg.innerHTML = '<div class="notice error">Stopped after ' + out.added + ' image(s). ' + esc(err.message) + '</div>';
+      msg.innerHTML = '<div class="notice error">Stopped: ' + esc(err.message) + '. ' + esc(summary(out, chosen.length)) + '</div>';
     } finally {
       q('#e-files').value = ''; q('#e-folder').value = ''; eSel.textContent = '';
       b.disabled = false; b.textContent = 'Upload selected images';
