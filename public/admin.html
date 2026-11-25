@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin | AgriDataHub</title>
-  <meta name="robots" content="noindex">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -13,8 +13,8 @@
 <body>
   <header class="topbar">
     <div class="wrap">
-      <a class="brand" href="/">Agri<span>DataHub</span> <span style="font-size:.9rem;color:#cfe0ca;font-weight:400">admin</span></a>
-      <nav><a href="/">View public site</a><a href="#" id="logout" hidden>Log out</a></nav>
+      <a class="brand" href="/admin.html">Agri<span>DataHub</span> <span style="font-size:.9rem;color:#cfe0ca;font-weight:400">admin</span></a>
+      <nav><a href="/" target="_blank" rel="noopener">View public site</a><a href="#" id="logout" hidden>Log out</a></nav>
     </div>
   </header>
 
@@ -34,6 +34,7 @@
     <div role="tablist" class="tabs">
       <button class="tab" role="tab" data-tab="datasets" aria-selected="true">Datasets</button>
       <button class="tab" role="tab" data-tab="new" aria-selected="false">New dataset</button>
+      <button class="tab" role="tab" data-tab="images" aria-selected="false">All images</button>
       <button class="tab" role="tab" data-tab="storage" aria-selected="false">Where data is stored</button>
     </div>
     <div id="flash" aria-live="polite"></div>
@@ -57,14 +58,33 @@
         </div>
         <datalist id="cats"><option>Leaf disease</option><option>Crop</option><option>Soil</option><option>Pest</option><option>Weed</option><option>Fruit</option></datalist>
         <div class="field">
-          <label for="n-files">Images <span class="hint">(up to 100 per upload, 10 MB each)</span></label>
-          <input id="n-files" name="images" type="file" accept="image/*" multiple>
+          <label for="n-files">Images <span class="hint">(10 MB each, any number, sent in small batches)</span></label>
+          <input id="n-files" type="file" accept="image/*" multiple>
           <div class="hint" style="margin-top:.5rem">Or choose a whole folder:</div>
           <input id="n-folder" type="file" webkitdirectory>
-          <div class="hint" id="n-count" style="margin-top:.3rem"></div>
+          <div class="hint" id="n-count" style="margin-top:.4rem" aria-live="polite"></div>
         </div>
         <button class="btn" type="submit" id="n-submit">Publish dataset</button>
       </form>
+    </section>
+
+    <section id="tab-images" hidden>
+      <div class="filters">
+        <div class="field"><label for="im-dataset">Dataset</label><select id="im-dataset"><option value="">All datasets</option></select></div>
+        <div class="field"><label for="im-q">File name</label><input id="im-q" type="search" placeholder="Search by file name"></div>
+      </div>
+      <div class="hint" id="im-summary" style="margin-bottom:.6rem" aria-live="polite"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Picture</th><th>File</th><th>Dataset</th><th>Size</th><th>Cloudinary public ID</th><th></th></tr></thead>
+          <tbody id="im-rows"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" class="btn secondary small" id="im-prev">Previous</button>
+        <span id="im-page" class="muted"></span>
+        <button type="button" class="btn secondary small" id="im-next">Next</button>
+      </div>
     </section>
 
     <section id="tab-storage" hidden>
@@ -91,7 +111,8 @@
           <input id="e-files" type="file" accept="image/*" multiple>
           <div class="hint" style="margin-top:.5rem">Or choose a whole folder:</div>
           <input id="e-folder" type="file" webkitdirectory>
-          <button type="button" class="btn secondary small" id="e-upload" style="margin-top:.5rem">Upload selected images</button>
+          <div class="hint" id="e-sel" style="margin:.4rem 0" aria-live="polite"></div>
+          <button type="button" class="btn small" id="e-upload">Upload selected images</button>
         </div>
         <div id="e-msg"></div>
       </div>
@@ -104,6 +125,5 @@
 
   <script src="/js/common.js"></script>
   <script src="/js/admin.js"></script>
-  <script src="/js/folder-upload.js"></script>
 </body>
 </html>
