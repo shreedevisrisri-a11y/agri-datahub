@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgriDataHub: agriculture image datasets</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="/">Agri<span>DataHub</span></a>
+      <nav><a href="/">Datasets</a></nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <h1>Agriculture image datasets for research</h1>
+      <p>Browse crop, leaf, soil and pest image collections. Open any dataset to see its images, then download a single image or the full ZIP.</p>
+      <form class="search" id="search" role="search">
+        <input type="search" id="q" placeholder="Search datasets, e.g. tomato leaf" aria-label="Search datasets">
+        <select id="category" aria-label="Filter by category" style="width:auto;min-width:11rem">
+          <option value="">All categories</option>
+        </select>
+        <button class="btn wheat" type="submit" style="height:3rem">Search</button>
+      </form>
+      <div class="stats" id="stats" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="section-head">
+      <h2 id="list-title">All datasets</h2>
+      <span class="muted" id="count"></span>
+    </div>
+    <div id="error"></div>
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <div class="more"><button class="btn secondary" id="more" hidden>Show more datasets</button></div>
+  </main>
+
+  <footer class="footer"><div class="wrap">AgriDataHub. Browse, view and download agriculture image datasets.</div></footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/home.js"></script>
+</body>
+</html>
